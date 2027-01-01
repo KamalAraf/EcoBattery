@@ -16,6 +16,7 @@ static struct { DWORD pid, parent; BOOL never, front; } list[MAXP];
 static HWINEVENTHOOK hook;
 static HWND window;
 static BOOL force;
+static int tries;
 
 // The desktop, input and sound must always react at full speed.
 static const WCHAR *never[] = {
@@ -89,6 +90,12 @@ static void sweep(void)
         if (_wcsicmp(front, L"ApplicationFrameHost.exe")) break;
         EnumChildWindows(w, otherOwner, (LPARAM)&fg);
     }
+    // Unknown program in front, or a Store app that is still opening: look again soon instead of slowing it.
+    if (!*front || !_wcsicmp(front, L"ApplicationFrameHost.exe")) {
+        CloseHandle(s);
+        if (tries++ < 5) SetTimer(window, 1, 300, NULL);
+        return;
+    }
     int n = 0;
     for (BOOL ok = Process32FirstW(s, &p); ok && n < MAXP; ok = Process32NextW(s, &p), n++) {
         list[n].pid = p.th32ProcessID;
@@ -119,6 +126,7 @@ static void sweep(void)
 // Short wait: groups quick window switches and lets Store apps finish opening.
 static void CALLBACK frontChanged(HWINEVENTHOOK a, DWORD b, HWND c, LONG d, LONG e, DWORD f, DWORD g)
 {
+    tries = 0;
     SetTimer(window, 1, 200, NULL);
 }
 
