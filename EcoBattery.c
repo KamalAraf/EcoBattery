@@ -128,7 +128,7 @@ static void update(BOOL quit)
     BOOL on = !quit && (force || (GetSystemPowerStatus(&s) && s.ACLineStatus == 0));
     if (on && !hook) {
         hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, NULL, frontChanged, 0, 0, WINEVENT_OUTOFCONTEXT);
-        sweep();
+        if (hook) sweep(); // without the hook nothing would be put back later
     } else if (!on && hook) {
         UnhookWinEvent(hook);
         hook = NULL;
